@@ -20,11 +20,16 @@ const golden = `{"pay":${pay},"sig":"${sig}"}`;
 const withMember = (m) => `{"pay":${pay},${m},"sig":"${sig}"}`;
 
 test('Verify and Meta reject a null pay, key, can, cad, czd, or sig, as Go does', async () => {
-	for (const f of ['pay', 'cad', 'czd', 'sig']) {
+	for (const f of ['cad', 'czd', 'sig']) {
 		const m = { pay, sig: `"${sig}"`, [f]: 'null' };
 		const c = '{' + Object.entries(m).map(([k, v]) => `"${k}":${v}`).join(',') + '}';
 		await assert.rejects(Coz.Verify(c, key), { message: `Coz: ${f} must not be null` });
 		await assert.rejects(Coz.Meta(c), { message: `Coz: ${f} must not be null` });
+	}
+	// A null pay or key is not an object, so it is NOT_OBJECT, like Go.
+	for (const c of [`{"pay":null,"sig":"${sig}"}`, withMember('"key":null')]) {
+		await assert.rejects(Coz.Verify(c, key), { code: 'NOT_OBJECT' });
+		await assert.rejects(Coz.Meta(c), { code: 'NOT_OBJECT' });
 	}
 	// A null key or can errors, like Go; so does a null key.prv, pub, or tmb.
 	for (const m of ['"key":null', '"can":null']) {
