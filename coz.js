@@ -619,6 +619,11 @@ function B64ToUint8Array(string) {
 	// Base64 encoding" https://github.com/Cyphrme/Coz/issues/18. Alternatively
 	// to this method, we could write our own encoder as Mozilla suggests.
 	// https://developer.mozilla.org/en-US/docs/Glossary/Base64#solution_1_%E2%80%93_escaping_the_string_before_encoding_it
+	// atob accepts the standard alphabet '+' and '/', so check the b64ut
+	// alphabet first. Padding '=' is left to the canonical check below.
+	if (/[^A-Za-z0-9_=\-]/.test(string)) {
+		throw new CozError("TYPE", 'Non-b64ut character');
+	}
 	string = string.replace(/-/g, '+').replace(/_/g, '/')
 
 	let reencode;
