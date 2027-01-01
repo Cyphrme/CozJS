@@ -155,6 +155,10 @@ async function CheckConsistent(ck) {
 		throw new CozError("KEY", "Consistent: Alg must be set");
 	}
 
+	// Like Go, a key alg must be a signing alg, so a hash alg is UNKNOWN_ALG.
+	if (Enum.Use(ck.alg) !== Enum.Uses.Sig) {
+		throw new CozError("UNKNOWN_ALG", "Consistent: unsupported alg " + ck.alg);
+	}
 	let p = Enum.Params(ck.alg);
 
 	let isTmbEmpty = isEmpty(ck.tmb);
