@@ -14,7 +14,6 @@ const golden = shared.cases.find((c) => c.op === 'verify' && c.name === 'golden'
 const pending = {
 	'verify sig standard base64': 'CozJS accepts standard base64 in `sig`',
 	'key alg hash': 'CozJS accepts a hash alg as a key `alg`',
-	'key prv zero': 'CozJS accepts an ES256 `prv` of 0',
 };
 
 // curves derives pub from an ECDSA prv, which SubtleCrypto cannot do.
