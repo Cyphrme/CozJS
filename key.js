@@ -189,6 +189,21 @@ async function CheckConsistent(ck) {
 		isPubEmpty = false;
 	}
 
+	// SubtleCrypto cannot compute pub from prv, so when no implementation
+	// does, check prv itself: the right length, and a scalar in [1, n-1].
+	if (impl === null && !isPrvEmpty && curveParams[ck.alg] !== undefined) {
+		let prv;
+		try {
+			prv = B64ToUint8Array(ck.prv);
+		} catch (e) {
+			prv = null;
+		}
+		const d = prv === null ? 0n : bytesToBigInt(prv);
+		if (prv === null || prv.length !== Enum.PrvSize(ck.alg) || d === 0n || d >= Enum.CurveOrder(ck.alg)) {
+			throw new CozError("KEY_INCONSISTENT", "Consistent: invalid prv.");
+		}
+	}
+
 	// prv is not set
 	if (!isPubEmpty && ck.pub.length !== p.PubSizeB64) {
 		throw new CozError("KEY", "Consistent: Incorrect pub size: " + ck.pub.length);
