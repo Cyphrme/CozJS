@@ -178,13 +178,15 @@ Does not check the pay's contents. Returns the top level members.
 @throws  {CozError}      On invalid input.
  */
 async function CheckMembers(text) {
-	// Like Go, where null unmarshals to nothing, a null coz has no pay.
-	if (/^[ \t\n\r]*null[ \t\n\r]*$/.test(text)) {
-		throw new CozError("MISSING_PAY", "Coz: missing pay");
+	const members = RawMembers(text); // Also rejects a non object coz, null included.
+	// Like Go, a null `pay` or `key` is not an object.
+	for (const f of ["pay", "key"]) {
+		if (members.get(f) === "null") {
+			throw new CozError("NOT_OBJECT", `Coz: ${f} must be an object`);
+		}
 	}
-	const members = RawMembers(text); // Also rejects a non object coz.
 	// Standard fields, if present, must have the type Coz specifies.
-	for (const f of ["pay", "key", "can", "cad", "czd", "sig"]) {
+	for (const f of ["can", "cad", "czd", "sig"]) {
 		if (members.get(f) === "null") {
 			throw new CozError("TYPE", `Coz: ${f} must not be null`);
 		}
@@ -195,6 +197,7 @@ async function CheckMembers(text) {
 			if (typeof v !== "string") {
 				throw new CozError("TYPE", `Coz: ${f} must be a b64ut string`);
 			}
+			checkB64utEscapes(members.get(f), f);
 			// Throws unless canonical b64ut. Like Go, it must not be empty.
 			if (B64ToUint8Array(v).length === 0) {
 				throw new CozError("EMPTY", `Coz: ${f} must not be empty`);
@@ -235,6 +238,7 @@ async function CheckMembers(text) {
 				if (B64ToUint8Array(key[f]).length === 0) {
 					throw new CozError("EMPTY", `Coz: key.${f} must not be empty`);
 				}
+				checkB64utEscapes(km.get(f), `key.${f}`);
 			}
 		}
 		for (const f of ["now", "rvk"]) {
@@ -313,9 +317,15 @@ function checkPayFields(pay, payMembers, name) {
 			throw new CozError("EMPTY", `${name}: pay.dig must not be empty`);
 		}
 	}
+	if (pay.dig !== undefined) {
+		checkB64utEscapes(payMembers.get("dig"), "pay.dig");
+	}
 	// Go decodes pay.tmb as B64, which rejects non-canonical base64.
 	if (typeof pay.tmb === "string") {
 		B64ToUint8Array(pay.tmb);
+	}
+	if (payMembers.has("tmb")) {
+		checkB64utEscapes(payMembers.get("tmb"), "pay.tmb");
 	}
 	// Spec: "rvk and now must be non-negative integers less than or equal to
 	// 2^53 – 1".
@@ -570,6 +580,21 @@ Converts a string (UTF-8) to an ArrayBuffer.
  */
 async function SToArrayBuffer(string) {
 	return new TextEncoder().encode(string).buffer; // Suppose to be always in UTF-8
+}
+
+/**
+checkB64utEscapes throws TYPE if the raw JSON text of a b64ut value contains a
+JSON escape. Verifiers may reject JSON escapes in b64ut values, and CozJS does,
+like Go. JSON.parse unescapes first, so the escape is only visible in the raw
+text.
+@param   {string|undefined}  raw  Raw JSON text of the value.
+@param   {string}            f    Field name for the error message.
+@throws  {CozError}               TYPE if raw contains a backslash.
+ */
+function checkB64utEscapes(raw, f) {
+	if (raw !== undefined && raw.includes("\\")) {
+		throw new CozError("TYPE", `Coz: ${f} must not contain JSON escapes`);
+	}
 }
 
 /**

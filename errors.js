@@ -35,7 +35,7 @@ const CodeMessages = {
 	CZD_MISMATCH:     "czd is not the digest of cad and sig.",
 	KEY_INCONSISTENT: "Key fields disagree, e.g. pub is not prv's.",
 	KEY:              "Missing or malformed key material.",
-	REVOKE_SIZE:      "Revoke pay larger than RVK_MAX_SIZE.",
+	REVOKE_SIZE:      "Revoke pay larger than MaxRvkSize.",
 	REVOKED:          "Signing with a revoked key.",
 };
 
