@@ -13,7 +13,6 @@ const golden = shared.cases.find((c) => c.op === 'verify' && c.name === 'golden'
 // pending names cases that fail on known CozJS bugs, each fixed by its own PR.
 const pending = {
 	'verify sig standard base64': 'CozJS accepts standard base64 in `sig`',
-	'key alg hash': 'CozJS accepts a hash alg as a key `alg`',
 	'key prv zero': 'CozJS accepts an ES256 `prv` of 0',
 };
 
