@@ -115,7 +115,7 @@ async function SignPayRaw(pay, cozKey) {
 			fields[f] = JSON.parse(members.get(f));
 		}
 	}
-	checkPayFields(fields, members, "SignPayRaw");
+	checkPayFields(fields, members, pay, "SignPayRaw");
 	// Like Go, a pay alg or tmb that is set must match the key.  Neither is added.
 	if (fields.alg !== undefined && fields.alg !== cozKey.alg) {
 		throw new CozError("ALG_MISMATCH", `Coz: pay.alg "${fields.alg}" does not match key.alg "${cozKey.alg}"`);
@@ -279,7 +279,7 @@ function CheckPay(rawPay, name) {
 		throw new CozError("NOT_OBJECT", `${name}: pay must be an object`);
 	}
 	const pay = JSON.parse(rawPay);
-	checkPayFields(pay, RawMembers(rawPay), name);
+	checkPayFields(pay, RawMembers(rawPay), rawPay, name);
 	return pay;
 }
 
@@ -289,10 +289,11 @@ checkPayFields applies CheckPay's standard field rules to a pay object and the
 raw top level members of the same pay.
 @param   {object}              pay         The parsed pay.
 @param   {Map<string,string>}  payMembers  Raw top level members of the pay.
+@param   {string}              rawPay      Raw pay text, as written.
 @param   {string}              name        Caller name for error messages.
 @throws  {CozError}            On invalid fields.
  */
-function checkPayFields(pay, payMembers, name) {
+function checkPayFields(pay, payMembers, rawPay, name) {
 	// Standard fields, if present, must have the type Coz specifies.
 	for (const f of ["alg", "tmb", "typ"]) {
 		if (pay[f] !== undefined && typeof pay[f] !== "string") {
@@ -335,6 +336,16 @@ function checkPayFields(pay, payMembers, name) {
 			validateRawTimestamp(f, payMembers.get(f));
 		}
 	}
+	// Enforce revoke message max size to prevent DoS. Go counts the raw pay
+	// bytes, and checks this in Pay.UnmarshalJSON, so Meta checks it too.
+	// SignPayRaw's fields omit rvk, so read it from the raw members.
+	const rvk = payMembers.has("rvk") ? Number(payMembers.get("rvk")) : 0;
+	if (rvk > 0 && RVK_MAX_SIZE > 0) {
+		const paySize = new TextEncoder().encode(rawPay).length;
+		if (paySize > RVK_MAX_SIZE) {
+			throw new CozError("REVOKE_SIZE", `${name}: revoke message size ${paySize} exceeds RVK_MAX_SIZE ${RVK_MAX_SIZE}`);
+		}
+	}
 }
 
 
@@ -361,13 +372,6 @@ async function Verify(coz, cozKey) {
 	const members = await CheckMembers(coz); // Like Go's Coz.UnmarshalJSON.
 	const rawPay = members.get("pay");
 	const pay = CheckPay(rawPay, "Verify");
-	// Enforce revoke message max size to prevent DoS. Go counts the raw pay bytes.
-	if (pay.rvk > 0 && RVK_MAX_SIZE > 0) {
-		const paySize = new TextEncoder().encode(rawPay).length;
-		if (paySize > RVK_MAX_SIZE) {
-			throw new CozError("REVOKE_SIZE", `Verify: revoke message size ${paySize} exceeds RVK_MAX_SIZE ${RVK_MAX_SIZE}`);
-		}
-	}
 
 	if (!isEmpty(pay.alg) && pay.alg !== cozKey.alg) {
 		throw new CozError("ALG_MISMATCH", `Verify: key.alg "${cozKey.alg}" and pay.alg "${pay.alg}" do not match`);

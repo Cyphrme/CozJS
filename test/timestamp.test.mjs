@@ -47,3 +47,19 @@ for (const field of ['now', 'rvk']) {
 		}
 	});
 }
+
+// revokeOf returns a coz whose revoke pay is exactly size bytes.
+const revokeOf = (size) => {
+	const head = '{"alg":"ES256","rvk":1,"msg":"';
+	const tail = '"}';
+	return `{"pay":${head}${'a'.repeat(size - head.length - tail.length)}${tail},"sig":"${sig}"}`;
+};
+
+test('Meta, Verify, and SignPayRaw reject a revoke pay over RVK_MAX_SIZE', async () => {
+	await assert.rejects(Coz.Meta(revokeOf(Coz.RVK_MAX_SIZE + 1)), { code: 'REVOKE_SIZE' });
+	await assert.rejects(Coz.Verify(revokeOf(Coz.RVK_MAX_SIZE + 1), key), { code: 'REVOKE_SIZE' });
+	const pay = revokeOf(Coz.RVK_MAX_SIZE + 1).slice('{"pay":'.length, -`,"sig":"${sig}"}`.length);
+	await assert.rejects(Coz.SignPayRaw(pay, await Coz.NewKey('ES256')), { code: 'REVOKE_SIZE' });
+	// A revoke pay of exactly RVK_MAX_SIZE bytes is allowed.
+	assert.equal((await Coz.Meta(revokeOf(Coz.RVK_MAX_SIZE))).alg, 'ES256');
+});
